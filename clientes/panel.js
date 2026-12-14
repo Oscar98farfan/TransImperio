@@ -13,7 +13,7 @@ const API_URL = CONFIG.API_URL;
 // sesión expiró, limpia la sesión y vuelve al login.
 // Acciones que solo LEEN datos: si Google responde con un error momentáneo se reintentan
 // solas. Las que escriben (cargar, editar, generar PDF) no se reintentan para no duplicar.
-const ACCIONES_REINTENTABLES = ["guias", "seguimiento", "descargarGuia", "detalleGuia", "clientes", "sesion"];
+const ACCIONES_REINTENTABLES = ["guias", "seguimiento", "descargarGuia", "detalleGuia", "clientes", "sesion", "fotos"];
 
 async function apiCall(payload) {
   const token = sessionStorage.getItem("token");
@@ -940,7 +940,9 @@ function celdaPdf(g) {
     ? `<button class="btn-mini btn-mini-editar" data-accion="editar" data-id="${g.EnvioID}" title="Editar guía">✏️ Editar</button>` : "";
   const rotulo = `<button class="btn-mini btn-mini-sec" data-accion="rotulos" data-id="${g.EnvioID}"
                    title="Rótulos 10 × 10 cm (${unidadesRotulo(g)} unidad${unidadesRotulo(g) === 1 ? "" : "es"})">🏷</button>`;
-  return editar + celdaPdfBotones(g) + rotulo;
+  const fotos = ESTADOS_CON_FOTOS.includes(g.EstadoGuia)
+    ? `<button class="btn-mini btn-mini-sec" data-accion="fotos" data-id="${g.EnvioID}" title="Fotos de entrega">📷</button>` : "";
+  return editar + celdaPdfBotones(g) + rotulo + fotos;
 }
 
 function celdaPdfBotones(g) {
@@ -986,6 +988,7 @@ function onClickTablaGuias(e) {
   if (btn.dataset.accion === "generar") generarGuiasLote([id], false);
   if (btn.dataset.accion === "regenerar") generarGuiasLote([id], true);
   if (btn.dataset.accion === "rotulos") verRotulos([id]);
+  if (btn.dataset.accion === "fotos") verFotosEntrega(id);
 }
 
 // Barra de acciones sobre la tabla
@@ -1796,6 +1799,66 @@ function cerrarEditorGuia() {
   if (m) m.remove();
   edicionOriginal = null;
   document.removeEventListener("keydown", escEditorGuia);
+}
+
+// ════════════════════════════════════════════════════════════
+// FOTOS DE ENTREGA (las que toma el repartidor en AppSheet)
+// Backend: acción "fotos" (Fotos.gs). Las imágenes llegan en base64.
+// ════════════════════════════════════════════════════════════
+const ESTADOS_CON_FOTOS = ["Entregado", "Devuelto"];
+
+async function verFotosEntrega(id) {
+  cerrarFotosEntrega();
+  const modal = document.createElement("div");
+  modal.id = "modalFotos";
+  modal.className = "modal-editar";
+  modal.innerHTML = `
+    <div class="modal-editar-caja" role="dialog" aria-modal="true" aria-label="Fotos de entrega ${escHtml(id)}">
+      <div class="modal-editar-barra">
+        <div><strong>Fotos de entrega · Guía ${escHtml(id)}</strong>
+          <div class="modal-editar-sub">Clic en una foto para ampliarla</div></div>
+        <button class="visor-pdf-cerrar" id="fotosCerrar" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-editar-cuerpo" id="fotosCuerpo">
+        <div class="estado-vacio"><div class="icono">🔄</div><p>Cargando fotos…</p></div>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener("click", e => { if (e.target === modal) cerrarFotosEntrega(); });
+  document.getElementById("fotosCerrar").addEventListener("click", cerrarFotosEntrega);
+  document.addEventListener("keydown", escFotosEntrega);
+
+  const pintar = html => { const c = document.getElementById("fotosCuerpo"); if (c) c.innerHTML = html; };
+  try {
+    const data = await apiCall({ accion: "fotos", guia: id });
+    if (!document.getElementById("modalFotos")) return; // se cerró mientras cargaba
+    if (!data.ok) {
+      pintar(`<div class="estado-vacio"><div class="icono">⚠️</div><p>${escHtml(data.mensaje || "No se pudieron cargar las fotos.")}</p></div>`);
+      return;
+    }
+    if (!data.fotos || !data.fotos.length) {
+      pintar(`<div class="estado-vacio"><div class="icono">📭</div><p>Esta guía aún no tiene fotos de entrega.</p></div>`);
+      return;
+    }
+    pintar(`<div class="fotos-grid">${data.fotos.map(f => `
+      <figure class="foto-item">
+        <img src="${f.src}" alt="${escHtml(f.nombre)}">
+        <figcaption>${escHtml(f.nombre)}</figcaption>
+      </figure>`).join("")}</div>`);
+    document.querySelectorAll("#fotosCuerpo .foto-item").forEach(item =>
+      item.addEventListener("click", () => item.classList.toggle("zoom")));
+  } catch (err) {
+    if (err.message === "Sesión expirada") return;
+    pintar(`<div class="estado-vacio"><div class="icono">⚠️</div><p>Error de conexión. Intenta de nuevo.</p></div>`);
+  }
+}
+
+function escFotosEntrega(e) { if (e.key === "Escape") cerrarFotosEntrega(); }
+
+function cerrarFotosEntrega() {
+  const m = document.getElementById("modalFotos");
+  if (m) m.remove();
+  document.removeEventListener("keydown", escFotosEntrega);
 }
 
 

@@ -1619,3 +1619,36 @@
     .dash-card { padding: 14px; }
     .dash-barra { grid-template-columns: minmax(80px, 38%) 1fr auto; gap: 8px; }
 }
+
+/* ════════════════════════════════════════
+   FOTOS DE ENTREGA (usa el modal .modal-editar)
+════════════════════════════════════════ */
+.fotos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+}
+.foto-item {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: zoom-in;
+}
+.foto-item img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--blue-100);
+    background: var(--gray-50);
+}
+.foto-item figcaption {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--gray-400);
+}
+.foto-item.zoom { grid-column: 1 / -1; cursor: zoom-out; }
+.foto-item.zoom img { height: auto; max-height: 70vh; object-fit: contain; }

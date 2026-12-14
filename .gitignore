@@ -22,3 +22,6 @@ build/
 *.suo
 *.user
 *.unityproj
+
+# Respaldos locales
+_respaldo_*/
